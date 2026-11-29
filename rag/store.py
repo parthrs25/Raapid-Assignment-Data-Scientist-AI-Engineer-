@@ -22,6 +22,11 @@ def norm_label(s):
     return re.sub(r"\s+", " ", s).strip()
 
 
+def _subseq(small, big):
+    it = iter(big)
+    return all(t in it for t in small)
+
+
 @functools.lru_cache(maxsize=96)
 def load_doc(doc_id):
     with open(os.path.join(paths.INDEX_DIR, doc_id + ".pkl"), "rb") as f:
@@ -111,6 +116,7 @@ class Store:
     def facts(self, doc_id, label, year=None):
         """All cells whose row label matches `label` (best match quality first)."""
         want = norm_label(label)
+        want_toks = want.split()
         d = load_doc(doc_id)
         out = []
         for pno, pg in enumerate(d["pages"], 1):
@@ -135,6 +141,8 @@ class Store:
                         score = max(score, 2)
                     elif want.endswith(nl) and len(nl) >= 0.75 * len(want):
                         score = max(score, 1)
+                    elif len(want_toks) >= 3 and _subseq(want_toks, nl.split()) and nl.split()[-1] == want_toks[-1]:
+                        score = max(score, 0.5)     # two-column pages: prose interleaved into the row label
                 if not score:
                     continue
                 if year is not None and y != year:

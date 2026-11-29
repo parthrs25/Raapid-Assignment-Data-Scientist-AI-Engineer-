@@ -147,8 +147,7 @@ def solve(q):
         if c is None:
             return Result("llm", abstain=True, reason=f"verifier: operand not on page {op}"[:200]), usage
         cells.append(c)
-        # dataset convention: amounts printed in parentheses enter calculations as magnitudes
-        env[str(op.get("name", f"x{len(env)}"))] = abs(c["value"])
+        env[str(op.get("name", f"x{len(env)}"))] = c["value"]
     try:
         val = safe_eval(out.get("formula") or "a", env)
     except Exception as e:                       # noqa: BLE001 - any formula problem -> abstain

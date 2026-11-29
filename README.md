@@ -1,12 +1,36 @@
 # RAAPID Hiring Assignment - Grounded Financial RAG with Evidence Highlighting
 
-Start with **Problem_Statement.pdf**. It is the full brief.
+Start with **Problem_Statement.pdf** for the brief, and **REPORT.md** for the design, ablations and error analysis.
 
-- `data/corpus/`: filing PDFs; metadata in `data/corpus_index.jsonl`
-- `data/dev.jsonl`: 400 development questions with answers, evidence pages and evidence boxes
-- `data/test.jsonl`: 2,000 test questions; submit predictions for every `query_id`
-- `tools/evaluate_dev.py`: score your dev predictions, answers and evidence boxes (`python tools/evaluate_dev.py --preds dev_preds.jsonl`)
-- `tools/highlight_evidence.py`: draw your boxes (and the dev gold boxes) on the PDFs to check them by eye
-- `sample_submission/`: format examples. All values are placeholders.
+## Quick start
+```bash
+pip install -r requirements.txt          # pymupdf only; the rest is the Python standard library
+bash run_eval.sh --input data/test.jsonl --output preds.jsonl
+python tools/evaluate_dev.py --preds dev_preds.jsonl
+```
+`run_eval.sh` builds the page index once (`cache/index`, ~20 s on 4 cores) and answers every question at
+concurrency 8. Options: `--no-llm` (rules only), `--offline` (use only cached LLM replies), `--concurrency N`.
 
-The data is provided solely for this assessment. Please do not redistribute it.
+### LLM fallback and API key
+Free-form questions are parsed by Gemini 3.8 Flash. **No key is stored in this repository.** The client sends
+`Authorization: Bearer $GEMINI_API_KEY` to Gemini's OpenAI-compatible endpoint:
+```bash
+export GEMINI_API_KEY=...        # your own key
+```
+Every LLM reply is cached in `llm_cache/` (keyed by the exact request), so the submitted `preds.jsonl` and
+`dev_preds.jsonl` reproduce **without any key** (`--offline`). On an unseen question set without a key, the
+templated families still run; free-form questions abstain.
+
+## Layout
+| Path | What |
+|---|---|
+| `rag/pdfindex.py` | PDF -> words + boxes -> visual lines -> (row label, value, year column) facts; attack-line flags |
+| `rag/store.py` | metadata, company resolver, filing lineage (10-K -> 10-K/A / 8-K 4.02), restatement registry, fact lookup |
+| `rag/rules.py` | rule parser + router + solvers for the templated families (growth gap, CAGR, latest/original/delta, abstention) |
+| `rag/llm_route.py`, `rag/llm.py` | LLM fallback: metadata + BM25 pages -> Gemini picks operands + formula -> Python verifies & computes |
+| `rag/attacks.py` | trust boundary: question-suffix sanitiser, document attack-line detector |
+| `rag/evidence.py` | digit-trimmed evidence boxes |
+| `rag/pipeline.py`, `rag/run.py` | per-question pipeline + concurrent batch runner with telemetry |
+| `rag/retrieval.py`, `rag/dense.py` | BM25 (used) and BGE / RRF / cross-encoder (ablation only) |
+| `experiments/` | retrieval ablation |
+| `outputs/` | submitted predictions, logs and metrics |

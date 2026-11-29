@@ -5,7 +5,7 @@ Each solver returns a Result; `solve` returns None when no template matches (-> 
 import re
 from dataclasses import dataclass, field
 
-from .store import get_store, norm
+from .store import get_store
 
 Y = r"((?:19|20)\d\d)"
 Q = r'"([^"]+)"'
@@ -198,4 +198,7 @@ def solve(question):
 
 
 def norm_quotes(q):
-    return q.replace("“", '"').replace("”", '"').replace("’", "'").replace("‘", "'")
+    q = q.replace("’", "'").replace("‘", "'")
+    if '"' not in q:                     # curly quotes are the outer quotes only when no straight ones exist
+        q = q.replace("“", '"').replace("”", '"')
+    return q

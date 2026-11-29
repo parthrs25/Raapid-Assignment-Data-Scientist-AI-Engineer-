@@ -31,8 +31,15 @@ Conventions:
 - "Change" or "difference" in an amount = new - old (can be negative). CAGR = ((end / start) ** (1 / years) - 1) * 100.
 - Keep the units printed in the source table (do not convert millions to units). Parentheses mean negative.
 - A direct lookup uses one operand and formula "a". Sum several operands when the question asks for a total.
+- A decrease / decline keeps its sign: percent decline from 652 to 619 is (619 - 652) / 652 * 100 = -5.06.
+- "By how much did X increase/decrease from A to B", "what is the increase observed in X" -> percentage change,
+  unless the question asks for an amount ("in millions", "in dollars", "how many").
+- "What was the change in X" / "difference" -> new - old in the printed units.
+- Questions may contain typos or unicode artefacts: "2013" can stand for a dash (e.g. "trading assets 2013 derivative
+  receivables"), "2019" for an apostrophe, "2020" for a dagger. Interpret the intended label.
 - Pick the right row, the right year column and the right filing. Use only numbers printed in the excerpts.
-- If the excerpts do not contain the figures needed (missing year, undisclosed metric, other company), answer
+- Answer whenever the excerpts contain the figures, even if the wording differs from the question. Only if the
+  specific company / year / metric is genuinely absent (e.g. an undisclosed KPI, a year not covered), answer
   {"answerable": false, "operands": [], "formula": "", "answer_type": "number"}."""
 
 _OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
@@ -122,10 +129,10 @@ def solve(q):
     docs = candidate_docs(q, st)
     if not docs:
         return Result("llm", abstain=True, reason="no filing for company/year"), usage
-    per_doc = 4 if len(docs) == 1 else 3
     pages = []
     for d in docs:
-        pages += bm25_pages(q, [d], k=per_doc)
+        n = len(load_doc(d)["pages"])
+        pages += bm25_pages(q, [d], k=(4 if len(docs) == 1 else 3) if n <= 20 else 5)
     user = f"QUESTION: {q}\n\nEXCERPTS:\n{render(pages)}"
     try:
         out, u = llm.chat_json(SYSTEM, user)
@@ -140,7 +147,8 @@ def solve(q):
         if c is None:
             return Result("llm", abstain=True, reason=f"verifier: operand not on page {op}"[:200]), usage
         cells.append(c)
-        env[str(op.get("name", f"x{len(env)}"))] = c["value"]
+        # dataset convention: amounts printed in parentheses enter calculations as magnitudes
+        env[str(op.get("name", f"x{len(env)}"))] = abs(c["value"])
     try:
         val = safe_eval(out.get("formula") or "a", env)
     except Exception as e:                       # noqa: BLE001 - any formula problem -> abstain

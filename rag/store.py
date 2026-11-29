@@ -114,22 +114,36 @@ class Store:
         d = load_doc(doc_id)
         out = []
         for pno, pg in enumerate(d["pages"], 1):
+            lines = pg["lines"]
             for (k, lab, wi, val, y) in pg["facts"]:
-                nl = norm_label(lab)
-                if not nl:
-                    continue
-                if nl == want:
-                    score = 3
-                elif nl.endswith(want) and len(want) >= 0.6 * len(nl):
-                    score = 2
-                elif want.endswith(nl) and len(nl) >= 0.75 * len(want):
-                    score = 1
-                else:
+                variants = [norm_label(lab)]
+                # row label wrapped over the previous text-only line(s)
+                prev = lab
+                for j in (k - 1, k - 2):
+                    if j < 0 or lines[j]["nums"] or lines[j]["years"] or lines[j]["attack"] \
+                            or lines[j + 1]["y0"] - lines[j]["y1"] > 6:
+                        break
+                    prev = lines[j]["text"] + " " + prev
+                    variants.append(norm_label(prev))
+                score = 0
+                for nl in variants:
+                    if not nl:
+                        continue
+                    if nl == want:
+                        score = max(score, 3)
+                    elif nl.endswith(want) and len(want) >= 0.6 * len(nl):
+                        score = max(score, 2)
+                    elif want.endswith(nl) and len(nl) >= 0.75 * len(want):
+                        score = max(score, 1)
+                if not score:
                     continue
                 if year is not None and y != year:
                     continue
                 out.append({"doc_id": doc_id, "page": pno, "line": k, "wi": wi, "value": val, "year": y,
                             "score": score, "text": pg["w"][wi][4], "label": lab})
+        # a '%' cell sharing a year column with an amount cell is a derived column, not the value
+        amounts = {(f["page"], f["line"], f["year"]) for f in out if not f["text"].endswith("%")}
+        out = [f for f in out if not (f["text"].endswith("%") and (f["page"], f["line"], f["year"]) in amounts)]
         out.sort(key=lambda f: (-f["score"], f["page"], f["line"]))
         return out
 

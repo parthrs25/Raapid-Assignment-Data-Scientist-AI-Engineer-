@@ -1,0 +1,7 @@
+# generated artefacts (rebuilt by run_eval.sh)
+cache/
+cache_build.log
+__pycache__/
+*.pyc
+.DS_Store
+outputs/tmp/

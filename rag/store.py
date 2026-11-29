@@ -44,16 +44,37 @@ class Store:
         self.registry = self._build_registry()
 
     # ---------- entities ----------
-    def find_companies(self, q):
-        """Corpus companies named in the question, in order of appearance (longest names first)."""
-        ql, found = q.lower(), []
-        taken = []
+    def _aliases(self):
+        if hasattr(self, "_alias"):
+            return self._alias
+        suf = re.compile(r"(?:,?\s+(?:inc\.?|incorporated|corporation|corp\.?|company|co\.?|plc|group|holdings))+$", re.I)
+        alias = defaultdict(list)
         for c in self.companies:
-            for m in re.finditer(re.escape(c.lower()), ql):
-                if not any(s <= m.start() < e for s, e in taken):
+            names = {c.lower()}
+            base = re.sub(r"^the\s+", "", c.lower())
+            names.add(base)
+            names.add(suf.sub("", base).strip(" ,"))
+            for n in names:
+                if len(n) >= 4 and c not in alias[n]:
+                    alias[n].append(c)
+        self._alias = dict(sorted(alias.items(), key=lambda kv: -len(kv[0])))
+        return self._alias
+
+    def find_companies(self, q):
+        """Corpus companies named in the question, in order of appearance (exact names first, then short names)."""
+        ql, found, taken = q.lower(), [], []
+        for n, cs in self._aliases().items():
+            for m in re.finditer(r"(?<![a-z])" + re.escape(n) + r"(?![a-z])", ql):
+                if not any(s <= m.start() < e or s < m.end() <= e for s, e in taken):
                     taken.append((m.start(), m.end()))
-                    found.append((m.start(), c))
-        return [c for _, c in sorted(found)]
+                    exact = [c for c in cs if c.lower() == n]
+                    for c in exact + [c for c in cs if c not in exact]:
+                        found.append((m.start(), c))
+        out = []
+        for _, c in sorted(found, key=lambda x: x[0]):
+            if c not in out:
+                out.append(c)
+        return out
 
     def filing(self, company, fy, doc_type="10-K"):
         for m in self.by_company.get(company, []):

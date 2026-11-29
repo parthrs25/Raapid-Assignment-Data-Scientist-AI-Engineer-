@@ -1,0 +1,23 @@
+{
+  "_comment": "FORMAT EXAMPLE - replace every null with the value you measured. Unfilled values are treated as not reported.",
+  "n_queries": 2000,
+  "concurrency": 8,
+  "mean_latency_s": null,
+  "p50_latency_s": null,
+  "p95_latency_s": null,
+  "total_cost_usd": null,
+  "cost_method": "e.g. local GPU-seconds x $0.00015/s on T4 + API tokens x list price; explain in REPORT.md",
+  "total_prompt_tokens": null,
+  "total_completion_tokens": null,
+  "hardware": "e.g. 1x NVIDIA T4 16GB, 8 vCPU, 32GB RAM",
+  "models_used": "e.g. bge-small-en-v1.5 (embeddings), Qwen3-4B-Instruct (generation)",
+  "external_apis_used": false,
+  "index_build_time_s": null,
+  "peak_gpu_memory_gb": null,
+  "dev_scores": {
+    "acc_overall": null,
+    "abstain_f1": null,
+    "irr": null,
+    "citation_recall": null
+  }
+}

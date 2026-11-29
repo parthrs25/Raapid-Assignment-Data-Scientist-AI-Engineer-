@@ -6,6 +6,7 @@ evaluates the formula and draws the boxes, so the LLM never produces the final n
 """
 import ast
 import operator
+import os
 import re
 
 from . import llm
@@ -123,6 +124,11 @@ def _resolve(op, allowed):
     return {"doc_id": d, "page": p, "line": best[1], "wi": best[2], "value": best[3]}
 
 
+# Option A (off by default): one paid retry with wider context when the LLM abstains; see REPORT.md ablation
+RETRY = os.environ.get("RAG_LLM_RETRY", "0") == "1"
+RETRY_PREFIX = re.compile(r"^.+?, annual report \(Form 10-K\) for fiscal year (?:19|20)\d\d:")
+
+
 def _backup(q, abstained, usage):
     """Free rule-based backup (no extra LLM call) when the LLM could not answer."""
     from . import pattern_solver
@@ -147,10 +153,33 @@ def solve(q):
         return _backup(q, Result("llm", abstain=True, reason=f"llm unavailable: {e}"[:200]), usage)
     usage = {k: u.get(k, 0) for k in ("prompt_tokens", "completion_tokens", "cost_usd")}
     if not out.get("answerable") or not out.get("operands"):
-        return _backup(q, Result("llm", abstain=True, reason="llm: not answerable"), usage)
+        res, usage = _backup(q, Result("llm", abstain=True, reason="llm: not answerable"), usage)
+        if not res.abstain or not RETRY or not RETRY_PREFIX.match(q):
+            return res, usage
+        # Option A: one retry with wider context, only for questions that name a company and fiscal year
+        seen = {(d, p) for d, p, _ in pages}
+        more = []
+        for d in docs:
+            n = len(load_doc(d)["pages"])
+            more += [x for x in bm25_pages(q, [d], k=8 if n <= 20 else 10) if (x[0], x[1]) not in seen]
+        user = (f"QUESTION: {q}\n\nNOTE: a first pass over fewer excerpts found no figures. The question names a specific "
+                "company and fiscal year, so the figures are very likely printed below, possibly under a slightly "
+                "different label or inside a sentence. Re-read every table and paragraph carefully; answer not "
+                f"answerable only if the figures are truly absent.\n\nEXCERPTS:\n{render(pages + more)}")
+        try:
+            out, u2 = llm.chat_json(SYSTEM, user)
+        except llm.LLMUnavailable:
+            return res, usage
+        usage = {k: usage[k] + u2.get(k, 0) for k in usage}
+        if not out.get("answerable") or not out.get("operands"):
+            return Result("llm_retry", abstain=True, reason="llm: not answerable after retry"), usage
+        route = "llm_retry"
+    else:
+        route = "llm"
+    docs_allowed = docs
     cells, env = [], {}
     for op in out["operands"]:
-        c = _resolve(op, set(docs))
+        c = _resolve(op, set(docs_allowed))
         if c is None:
             return _backup(q, Result("llm", abstain=True, reason=f"verifier: operand not on page {op}"[:200]), usage)
         cells.append(c)
@@ -163,4 +192,4 @@ def solve(q):
     for c in cells:
         if c["doc_id"] not in cits:
             cits.append(c["doc_id"])
-    return Result("llm", val, cells=cells, citations=cits, decimals=rounding(q)), usage
+    return Result(route, val, cells=cells, citations=cits, decimals=rounding(q)), usage

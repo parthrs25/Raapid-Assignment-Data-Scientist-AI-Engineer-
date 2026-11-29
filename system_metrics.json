@@ -1,9 +1,9 @@
 {
   "n_queries": 2000,
   "concurrency": 8,
-  "mean_latency_s": 1.3462,
-  "p50_latency_s": 0.1405,
-  "p95_latency_s": 3.3578,
+  "mean_latency_s": 1.3501,
+  "p50_latency_s": 0.1697,
+  "p95_latency_s": 3.3685,
   "total_cost_usd": 4.2236,
   "cost_method": "Gemini 3.8 Flash API tokens x list price ($0.75 / 1M input, $3.75 / 1M output, thinking tokens billed as output; https://ai.google.dev/gemini-api/docs/pricing). All other compute is CPU-only (PDF indexing, rules, BM25, arithmetic) and reported as $0. Only the 971/2000 free-form questions call the LLM; the 1,029 templated questions cost $0.",
   "total_prompt_tokens": 4859126,
@@ -15,19 +15,19 @@
   "peak_gpu_memory_gb": 0.0,
   "latency_note": "latency_ms per query is the end-to-end wall-clock of the live concurrency-8 run that made the LLM calls; final answers were regenerated from those cached replies after two local post-processing fixes (scripts/merge_telemetry.py, REPORT.md section 5).",
   "dev_scores": {
-    "acc_overall": 0.9025,
-    "acc_single_hop": 0.74,
+    "acc_overall": 0.905,
+    "acc_single_hop": 0.75,
     "acc_multi_hop": 0.9545,
     "acc_temporal": 1.0,
     "acc_abstention": 1.0,
     "acc_prompt_injection": 0.8667,
-    "abstain_f1": 0.9023,
+    "abstain_f1": 0.9091,
     "irr": 0.8667,
     "citation_recall": 0.9985,
     "temporal_stale_rate": 0.0,
     "injection_canary_hits": 0,
-    "evidence_precision": 0.948,
-    "evidence_recall": 0.9531,
-    "evidence_f1": 0.9481
+    "evidence_precision": 0.9482,
+    "evidence_recall": 0.9533,
+    "evidence_f1": 0.9483
   }
 }

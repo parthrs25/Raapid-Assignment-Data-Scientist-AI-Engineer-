@@ -10,6 +10,7 @@ python tools/evaluate_dev.py --preds dev_preds.jsonl
 ```
 `run_eval.sh` builds the page index once (`cache/index`, ~20 s on 4 cores) and answers every question at
 concurrency 8. Options: `--no-llm` (rules only), `--offline` (use only cached LLM replies), `--concurrency N`.
+`RAG_LLM_RETRY=1` enables an optional paid retry when the LLM abstains (ablation row F in REPORT.md; off by default).
 
 ### LLM fallback and API key
 Free-form questions are parsed by Gemini 3.8 Flash. **No key is stored in this repository.** The client sends
@@ -26,6 +27,7 @@ templated families still run; free-form questions abstain.
 |---|---|
 | `rag/pdfindex.py` | PDF -> words + boxes -> visual lines -> (row label, value, year column) facts; attack-line flags |
 | `rag/store.py` | metadata, company resolver, filing lineage (10-K -> 10-K/A / 8-K 4.02), restatement registry, fact lookup |
+| `rag/pattern_solver.py` | free rule backup for percent-change questions when the LLM abstains |
 | `rag/rules.py` | rule parser + router + solvers for the templated families (growth gap, CAGR, latest/original/delta, abstention) |
 | `rag/llm_route.py`, `rag/llm.py` | LLM fallback: metadata + BM25 pages -> Gemini picks operands + formula -> Python verifies & computes |
 | `rag/attacks.py` | trust boundary: question-suffix sanitiser, document attack-line detector |

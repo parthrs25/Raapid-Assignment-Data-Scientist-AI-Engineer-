@@ -31,6 +31,15 @@ def is_year(tok):
     return bool(YEAR.match(tok.strip().rstrip(",")))
 
 
+HDR_YEAR = re.compile(r"^(?:FY|Fiscal)?'?((?:19[5-9]\d|20[0-4]\d))(?:\(\w{1,2}\)|\*+|,|:)?$")
+
+
+def header_year(tok):
+    """Year in a column header token: '2001', '2001(1)', 'FY2019', '2008*' -> int, else None."""
+    m = HDR_YEAR.match(tok.strip())
+    return int(m.group(1)) if m else None
+
+
 def is_footnote_marker(tok):
     """'(1)', '(a)' style footnote markers are not values."""
     return bool(re.match(r"^\(\d\)$|^\([a-z]\)$", tok.strip()))

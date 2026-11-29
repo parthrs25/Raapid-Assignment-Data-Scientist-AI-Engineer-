@@ -14,7 +14,7 @@ import pymupdf
 
 from . import paths
 from .attacks import is_attack_line
-from .numbers import is_footnote_marker, is_year, parse_number
+from .numbers import header_year, is_footnote_marker, is_year, parse_number
 
 YEAR_IN_TEXT = re.compile(r"(?:19[5-9]\d|20[0-4]\d)")
 
@@ -51,9 +51,13 @@ def build_page(page):
         text = " ".join(words[i][4] for i in ids)
         toks = [words[i][4] for i in ids]
         nums = [i for i in ids if parse_number(words[i][4]) is not None and not is_year(words[i][4])
-                and not is_footnote_marker(words[i][4])]
-        years = [i for i in ids if is_year(words[i][4])]
-        header = bool(years) and len(nums) == 0 and len(years) >= 1 and len(toks) <= 3 * len(years) + 8
+                and header_year(words[i][4]) is None and not is_footnote_marker(words[i][4])]
+        years = [i for i in ids if header_year(words[i][4]) is not None]
+        # header: has year tokens; other numbers only day-of-month style (December 31, 30 September)
+        small = [i for i in nums if re.match(r"^\d{1,2},?$", words[i][4]) and int(words[i][4].rstrip(",")) <= 31]
+        header = bool(years) and len(nums) == len(small) and len(small) <= 2 and len(toks) <= 3 * len(years) + 10
+        if header:
+            nums = []
         lines.append({"ids": ids, "y0": min(words[i][1] for i in ids), "y1": max(words[i][3] for i in ids),
                       "x0": min(words[i][0] for i in ids), "text": text, "nums": nums,
                       "years": years if header else [], "attack": is_attack_line(text)})
@@ -85,7 +89,7 @@ def build_page(page):
                 best = min(hl["years"], key=lambda j: abs((words[j][0] + words[j][2]) / 2 - xc))
                 bx = (words[best][0] + words[best][2]) / 2
                 if abs(bx - xc) <= 40:
-                    year = int(words[best][4].rstrip(","))
+                    year = header_year(words[best][4])
                     break
             facts.append((k, label, i, parse_number(words[i][4]), year))
     return {"w": words, "lines": lines, "facts": facts,

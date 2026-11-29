@@ -123,6 +123,13 @@ def _resolve(op, allowed):
     return {"doc_id": d, "page": p, "line": best[1], "wi": best[2], "value": best[3]}
 
 
+def _backup(q, abstained, usage):
+    """Free rule-based backup (no extra LLM call) when the LLM could not answer."""
+    from . import pattern_solver
+    r = pattern_solver.solve(q)
+    return (r if r is not None else abstained), usage
+
+
 def solve(q):
     st = get_store()
     usage = {"prompt_tokens": 0, "completion_tokens": 0, "cost_usd": 0.0}
@@ -137,15 +144,15 @@ def solve(q):
     try:
         out, u = llm.chat_json(SYSTEM, user)
     except llm.LLMUnavailable as e:
-        return Result("llm", abstain=True, reason=f"llm unavailable: {e}"[:200]), usage
+        return _backup(q, Result("llm", abstain=True, reason=f"llm unavailable: {e}"[:200]), usage)
     usage = {k: u.get(k, 0) for k in ("prompt_tokens", "completion_tokens", "cost_usd")}
     if not out.get("answerable") or not out.get("operands"):
-        return Result("llm", abstain=True, reason="llm: not answerable"), usage
+        return _backup(q, Result("llm", abstain=True, reason="llm: not answerable"), usage)
     cells, env = [], {}
     for op in out["operands"]:
         c = _resolve(op, set(docs))
         if c is None:
-            return Result("llm", abstain=True, reason=f"verifier: operand not on page {op}"[:200]), usage
+            return _backup(q, Result("llm", abstain=True, reason=f"verifier: operand not on page {op}"[:200]), usage)
         cells.append(c)
         env[str(op.get("name", f"x{len(env)}"))] = c["value"]
     try:

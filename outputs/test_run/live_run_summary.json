@@ -1,0 +1,12 @@
+{
+  "n_queries": 2000,
+  "concurrency": 8,
+  "wall_time_s": 333.29,
+  "mean_latency_s": 1.3283,
+  "p50_latency_s": 0.0286,
+  "p95_latency_s": 3.3578,
+  "total_prompt_tokens": 4859126,
+  "total_completion_tokens": 154476,
+  "total_cost_usd": 1.843928,
+  "n_abstained": 658
+}

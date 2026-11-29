@@ -1,0 +1,25 @@
+{
+  "questions": 332,
+  "k": 4,
+  "embed_and_search_wall_s": 536.5,
+  "bm25": {
+    "page_recall@4": 0.8402,
+    "all_gold_pages@4": 0.7831,
+    "ms_per_query": 4.1
+  },
+  "bge": {
+    "page_recall@4": 0.6371,
+    "all_gold_pages@4": 0.5813,
+    "ms_per_query": 28.6
+  },
+  "rrf": {
+    "page_recall@4": 0.7883,
+    "all_gold_pages@4": 0.7259,
+    "ms_per_query": 0.0
+  },
+  "rrf+ce": {
+    "page_recall@4": 0.5464,
+    "all_gold_pages@4": 0.4759,
+    "ms_per_query": 272.4
+  }
+}
